@@ -97,7 +97,7 @@ The rationale and remediation for each rule are in [`metadata/controls.yaml`](me
 
 ## 5. Run it locally
 
-Needs OPA 1.4.2, Python 3.11+, and for the fixtures Terraform 1.9.8 and `jq`.
+Needs OPA 1.23.3, Python 3.11+, and for the fixtures Terraform 1.17.3 and `jq`.
 
 ```bash
 opa test policy tests metadata exceptions --coverage --threshold 95
@@ -144,3 +144,12 @@ Another repository can keep its own reviewed exceptions and pass them with `--ex
 
 The first version (January 2026) was a set of standalone deny rules evaluated by hand with `opa eval`. Several of them never fired because of typos in resource types and attribute paths, and none had tests. This version keeps the same purpose and rule areas, fixes those rules, and adds tests, metadata, exceptions and the regression fixtures.
 
+## About
+
+Built by [Ayush Kumar Yadav](https://github.com/Ayush-cloud06) ([ayushcloud.dev](https://www.ayushcloud.dev/)). I design the controls, write the requirements and tests, and review every change; AI coding agents help with the implementation. More in [How I build](https://github.com/Ayush-cloud06#how-i-build).
+
+Related: [Cloud Security & Compliance Automation](https://github.com/Ayush-cloud06/cloud-security-compliance-automation) (at runtime) · [AWS Automated Remediation Guardrails](https://github.com/Ayush-cloud06/aws-automated-remediation-guardrails) (after a finding) · [Ayka compliance gate](https://github.com/Ayush-cloud06/Ayka-Secure-Technologies-GmbH) · [Cloud Platform Control Plane](https://github.com/Ayush-cloud06/cloud-platform-control-plane)
+
+## License
+
+[Apache 2.0](LICENSE)
