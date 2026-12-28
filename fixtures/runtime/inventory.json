@@ -1,0 +1,13 @@
+{
+  "buckets": [
+    {"name": "example-logs", "public_access_block": {"BlockPublicAcls": true, "IgnorePublicAcls": true, "BlockPublicPolicy": true, "RestrictPublicBuckets": true}, "acl_public": false},
+    {"name": "example-uploads", "public_access_block": null, "acl_public": true}
+  ],
+  "instances": [
+    {"id": "i-0aaaaaaaaaaaaaaa1", "http_tokens": "required", "state": "running"},
+    {"id": "i-0aaaaaaaaaaaaaaa2", "http_tokens": "optional", "state": "running"}
+  ],
+  "iam_users": [
+    {"name": "example-admin", "console_access": true, "mfa_enabled": false, "access_keys": [{"key_suffix": "7QX2", "age_days": 140, "active": true}]}
+  ]
+}

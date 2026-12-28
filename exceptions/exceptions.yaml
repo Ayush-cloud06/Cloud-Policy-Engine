@@ -1,0 +1,14 @@
+# Accepted findings. One entry per finding that was reviewed and not fixed.
+# An entry needs rule_id, resource (the plan address or runtime resource name),
+# reason, owner and expires (YYYY-MM-DD). An entry missing any of them is itself
+# a deny. Once expires has passed the entry stops matching and the finding counts
+# again, so every exception comes back for review.
+exceptions:
+  - rule_id: S3_ACCESS_LOGGING_MISSING
+    resource: aws_s3_bucket.access_logs
+    reason: >-
+      This bucket is the access-log target for the data bucket. Logging it into
+      itself would create a loop; AWS recommends a separate target, which is out
+      of scope for the fixture.
+    owner: Ayush-cloud06
+    expires: "2027-06-30"

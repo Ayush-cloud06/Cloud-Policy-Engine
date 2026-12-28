@@ -1,0 +1,26 @@
+# Every line must appear in the insecure fixture report (rule ID, then resource).
+# scripts/regression.sh fails the build if one is missing or the decision is not fail.
+EC2_IMDSV2_NOT_REQUIRED aws_instance.app
+EC2_PROD_SPOT aws_instance.app
+EC2_PROD_UNDERSIZED aws_instance.app
+EC2_REQUIRED_TAGS_MISSING aws_instance.app
+EC2_ROOT_VOLUME_UNENCRYPTED aws_instance.app
+EC2_SG_ADMIN_PORT_PUBLIC aws_security_group.admin
+EC2_SG_ADMIN_PORT_PUBLIC aws_vpc_security_group_ingress_rule.wide_v6
+EC2_SG_HTTP_PUBLIC aws_security_group.admin
+IAM_INLINE_POLICY aws_iam_role_policy.inline
+IAM_POLICY_FULL_ADMIN aws_iam_policy.admin
+IAM_POLICY_SERVICE_WILDCARD aws_iam_policy.s3_all
+IAM_ROLE_TRUSTS_ANY_PRINCIPAL aws_iam_role.open_trust
+IAM_USER_ACCESS_KEY aws_iam_access_key.ci
+IAM_USER_DEFINED aws_iam_user.ci
+S3_ACCESS_LOGGING_MISSING aws_s3_bucket.data
+S3_PUBLIC_ACCESS_BLOCK_MISSING aws_s3_bucket.data
+S3_PUBLIC_ACL aws_s3_bucket_acl.data
+S3_SSE_NOT_DECLARED aws_s3_bucket.data
+S3_VERSIONING_DISABLED aws_s3_bucket.data
+VPC_DEFAULT_SG_ALLOWS_TRAFFIC aws_default_security_group.default
+VPC_DEFAULT_VPC_MANAGED aws_default_vpc.default
+VPC_FLOW_LOGS_MISSING aws_vpc.main
+VPC_NACL_ADMIN_PORT_PUBLIC aws_network_acl.open
+VPC_SUBNET_AUTO_PUBLIC_IP aws_subnet.public

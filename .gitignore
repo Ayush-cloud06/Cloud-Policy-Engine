@@ -1,0 +1,9 @@
+output/
+.terraform/
+.terraform.lock.hcl
+*.tfplan
+*.tfstate*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/

@@ -1,0 +1,26 @@
+name: Set up OPA
+description: Installs the pinned OPA binary and verifies its checksum.
+inputs:
+  version:
+    description: OPA version
+    required: true
+  sha256:
+    description: Expected SHA-256 of opa_linux_amd64_static
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download and verify OPA
+      shell: bash
+      env:
+        OPA_VERSION: ${{ inputs.version }}
+        OPA_SHA256: ${{ inputs.sha256 }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/bin"
+        curl -fsSLo "$RUNNER_TEMP/bin/opa" \
+          "https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static"
+        echo "${OPA_SHA256}  $RUNNER_TEMP/bin/opa" | sha256sum --check --strict
+        chmod +x "$RUNNER_TEMP/bin/opa"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bin/opa" version

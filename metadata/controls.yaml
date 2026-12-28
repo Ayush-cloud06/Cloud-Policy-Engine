@@ -1,0 +1,228 @@
+# Control metadata for every rule ID the policies can emit.
+# The severity here decides the outcome, not the rule file. A rule ID missing from
+# this file still counts as MEDIUM (fail closed), and tests/test_metadata.py fails.
+# iso27001 = ISO/IEC 27001:2022 Annex A references.
+controls:
+  EC2_SG_ADMIN_PORT_PUBLIC:
+    title: "Admin ports (SSH 22, RDP 3389) must not be reachable from the internet"
+    severity: HIGH
+    rationale: "An internet-reachable admin port is a direct intrusion path, so one finding blocks the change."
+    frameworks:
+      iso27001: ["A.8.20", "A.8.21"]
+    remediation: "Restrict the rule to an admin network or use SSM Session Manager instead of open ports."
+
+  EC2_SG_HTTP_PUBLIC:
+    title: "Plaintext HTTP must not be exposed to the internet"
+    severity: MEDIUM
+    rationale: "Traffic on port 80 is unencrypted. Some designs need it for a redirect to HTTPS, so a person decides."
+    frameworks:
+      iso27001: ["A.8.20", "A.8.24"]
+    remediation: "Serve HTTPS only, or keep port 80 for a redirect behind a load balancer and record an exception."
+
+  EC2_IMDSV2_NOT_REQUIRED:
+    title: "Instances must require IMDSv2"
+    severity: HIGH
+    rationale: "IMDSv1 lets a server-side request forgery bug read the instance role's credentials."
+    frameworks:
+      iso27001: ["A.8.9", "A.5.17"]
+    remediation: "Set metadata_options { http_tokens = \"required\" }."
+
+  EC2_ROOT_VOLUME_UNENCRYPTED:
+    title: "Instance root volumes must be encrypted"
+    severity: HIGH
+    rationale: "An unencrypted volume or snapshot exposes its data to anyone who can copy it."
+    frameworks:
+      iso27001: ["A.8.24"]
+    remediation: "Set root_block_device { encrypted = true } or enable aws_ebs_encryption_by_default."
+
+  EC2_REQUIRED_TAGS_MISSING:
+    title: "Instances must carry the ownership tags"
+    severity: LOW
+    rationale: "Without an owner and cost centre, nobody can be asked about the asset."
+    frameworks:
+      iso27001: ["A.5.9"]
+    remediation: "Add Environment, Owner and CostCenter, ideally through provider default_tags."
+
+  EC2_PROD_UNDERSIZED:
+    title: "Production must not run on nano or micro burstable sizes"
+    severity: LOW
+    rationale: "Burst credits run out under sustained load and the service degrades."
+    frameworks:
+      iso27001: ["A.8.6"]
+    remediation: "Choose a size from load testing for production."
+
+  EC2_PROD_SPOT:
+    title: "Production must not run on Spot capacity"
+    severity: MEDIUM
+    rationale: "AWS can reclaim Spot capacity at two minutes' notice."
+    frameworks:
+      iso27001: ["A.8.14", "A.8.6"]
+    remediation: "Use On-Demand or Savings Plans for production, or record why interruption is acceptable."
+
+  S3_PUBLIC_ACL:
+    title: "Buckets must not grant public ACLs"
+    severity: HIGH
+    rationale: "A public ACL exposes the data to anyone on the internet."
+    frameworks:
+      iso27001: ["A.8.3", "A.8.12"]
+    remediation: "Remove the grant, set object ownership to BucketOwnerEnforced and use bucket policies."
+
+  S3_PUBLIC_ACCESS_BLOCK_MISSING:
+    title: "Buckets must be covered by a full public access block"
+    severity: HIGH
+    rationale: "The block is the backstop that stops a later ACL or policy change from making data public."
+    frameworks:
+      iso27001: ["A.8.3", "A.8.12"]
+    remediation: "Add aws_s3_bucket_public_access_block with all four settings true, or an account-level block."
+
+  S3_SSE_NOT_DECLARED:
+    title: "Bucket encryption must be declared in code"
+    severity: MEDIUM
+    rationale: "AWS applies SSE-S3 by default, but the key choice should be explicit and reviewable."
+    frameworks:
+      iso27001: ["A.8.24"]
+    remediation: "Add aws_s3_bucket_server_side_encryption_configuration, with aws:kms where key control matters."
+
+  S3_VERSIONING_DISABLED:
+    title: "Buckets should keep object versions"
+    severity: LOW
+    rationale: "Versioning allows recovery from overwrites, deletes and ransomware."
+    frameworks:
+      iso27001: ["A.8.13"]
+    remediation: "Add aws_s3_bucket_versioning with status Enabled and a lifecycle rule for old versions."
+
+  S3_ACCESS_LOGGING_MISSING:
+    title: "Buckets should have server access logging"
+    severity: LOW
+    rationale: "Access logs are the record of who read or changed data."
+    frameworks:
+      iso27001: ["A.8.15"]
+    remediation: "Add aws_s3_bucket_logging to a central log bucket."
+
+  IAM_POLICY_FULL_ADMIN:
+    title: "Policies must not grant \"*\" on \"*\""
+    severity: HIGH
+    rationale: "Full admin defeats least privilege and widens the blast radius of any leaked credential."
+    frameworks:
+      iso27001: ["A.8.2", "A.5.15"]
+    remediation: "Grant the specific actions and resources the role needs."
+
+  IAM_POLICY_SERVICE_WILDCARD:
+    title: "Policies should not grant service:* on every resource"
+    severity: MEDIUM
+    rationale: "A whole-service wildcard usually grants destructive actions nobody meant to give."
+    frameworks:
+      iso27001: ["A.5.15", "A.5.18"]
+    remediation: "List the actions and scope Resource to ARNs."
+
+  IAM_INLINE_POLICY:
+    title: "Permissions should come from managed policies"
+    severity: MEDIUM
+    rationale: "Inline policies are hard to inventory and review across roles."
+    frameworks:
+      iso27001: ["A.5.18"]
+    remediation: "Use aws_iam_policy plus an attachment."
+
+  IAM_USER_DEFINED:
+    title: "Workforce access should be federated, not IAM users"
+    severity: MEDIUM
+    rationale: "IAM users mean long-lived credentials that live outside the identity provider's joiner and leaver process."
+    frameworks:
+      iso27001: ["A.5.16", "A.8.5"]
+    remediation: "Use IAM Identity Center or an external IdP with roles."
+
+  IAM_USER_ACCESS_KEY:
+    title: "Terraform must not create access keys"
+    severity: HIGH
+    rationale: "The secret is written to Terraform state in plain text and never rotates by itself."
+    frameworks:
+      iso27001: ["A.5.17", "A.8.5"]
+    remediation: "Use roles, OIDC federation for CI, or create keys out of band with rotation."
+
+  IAM_ROLE_TRUSTS_ANY_PRINCIPAL:
+    title: "Role trust policies must not allow any principal"
+    severity: HIGH
+    rationale: "Anyone with an AWS account could assume the role."
+    frameworks:
+      iso27001: ["A.5.15", "A.8.2"]
+    remediation: "Name the principals, and add conditions such as sts:ExternalId or aws:PrincipalOrgID."
+
+  VPC_FLOW_LOGS_MISSING:
+    title: "VPCs must have flow logs"
+    severity: MEDIUM
+    rationale: "Without flow logs there is no network record for detection or an investigation."
+    frameworks:
+      iso27001: ["A.8.15", "A.8.16"]
+    remediation: "Add aws_flow_log for the VPC to CloudWatch Logs or S3."
+
+  VPC_DEFAULT_VPC_MANAGED:
+    title: "Workloads should not use the default VPC"
+    severity: LOW
+    rationale: "The default VPC has public subnets and permissive defaults."
+    frameworks:
+      iso27001: ["A.8.22"]
+    remediation: "Build a purpose-made VPC; manage the default VPC only to lock it down."
+
+  VPC_DEFAULT_SG_ALLOWS_TRAFFIC:
+    title: "The default security group must allow no traffic"
+    severity: MEDIUM
+    rationale: "Resources launched without an explicit group fall into the default one."
+    frameworks:
+      iso27001: ["A.8.20", "A.8.22"]
+    remediation: "Declare aws_default_security_group with no ingress or egress blocks."
+
+  VPC_NACL_ADMIN_PORT_PUBLIC:
+    title: "Network ACLs should not allow admin ports from the internet"
+    severity: MEDIUM
+    rationale: "The NACL is the second layer behind security groups; leaving it open removes that layer."
+    frameworks:
+      iso27001: ["A.8.20"]
+    remediation: "Deny 22 and 3389 from 0.0.0.0/0 and ::/0 in the NACL."
+
+  VPC_SUBNET_AUTO_PUBLIC_IP:
+    title: "Subnets should not hand out public IPs by default"
+    severity: LOW
+    rationale: "Every instance in the subnet becomes internet-addressable without anyone asking for it."
+    frameworks:
+      iso27001: ["A.8.20", "A.8.22"]
+    remediation: "Set map_public_ip_on_launch = false and assign public IPs explicitly."
+
+  RT_S3_PUBLIC_ACCESS_BLOCK:
+    title: "Runtime: buckets must have a full public access block"
+    severity: HIGH
+    rationale: "Same control as the plan-time rule, checked against the live account."
+    frameworks:
+      iso27001: ["A.8.3", "A.8.12"]
+    remediation: "Enable all four settings on the bucket or account."
+
+  RT_S3_PUBLIC_ACL:
+    title: "Runtime: buckets must not grant public ACLs"
+    severity: HIGH
+    rationale: "Same control as the plan-time rule, checked against the live account."
+    frameworks:
+      iso27001: ["A.8.3", "A.8.12"]
+    remediation: "Remove the public grant."
+
+  RT_EC2_IMDSV2_NOT_REQUIRED:
+    title: "Runtime: instances must require IMDSv2"
+    severity: HIGH
+    rationale: "Same control as the plan-time rule, checked against the live account."
+    frameworks:
+      iso27001: ["A.8.9", "A.5.17"]
+    remediation: "aws ec2 modify-instance-metadata-options --http-tokens required."
+
+  RT_IAM_CONSOLE_WITHOUT_MFA:
+    title: "Runtime: console users must have MFA"
+    severity: HIGH
+    rationale: "A password alone is one phishing email away from account takeover."
+    frameworks:
+      iso27001: ["A.8.5"]
+    remediation: "Enforce MFA, or remove the console password."
+
+  RT_IAM_ACCESS_KEY_OLD:
+    title: "Runtime: active access keys must be rotated within 90 days"
+    severity: MEDIUM
+    rationale: "Old keys are more likely to have leaked somewhere."
+    frameworks:
+      iso27001: ["A.5.17"]
+    remediation: "Rotate the key, then deactivate the old one."

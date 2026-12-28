@@ -1,0 +1,87 @@
+name: Policy CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  OPA_VERSION: "1.4.2"
+  OPA_SHA256: "2c0ccdbbe0b8e2a5d12d9c42d92f1f34f494ffb32d1f3c4ddc36101be637d66f"
+  TERRAFORM_VERSION: "1.9.8"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  rego:
+    name: Rego format, check and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: ./.github/actions/setup-opa
+        with:
+          version: ${{ env.OPA_VERSION }}
+          sha256: ${{ env.OPA_SHA256 }}
+      - name: opa fmt
+        run: opa fmt --list --fail policy tests
+      - name: opa check (strict)
+        run: opa check --strict policy tests
+      - name: opa test (coverage at least 95%)
+        run: opa test policy tests metadata exceptions --coverage --threshold 95 --format json > coverage.json
+      - name: Coverage summary
+        if: always()
+        run: |
+          jq -r '"Rego coverage: \(.coverage)%"' coverage.json >> "$GITHUB_STEP_SUMMARY"
+
+  python:
+    name: Evaluator and metadata tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: ./.github/actions/setup-opa
+        with:
+          version: ${{ env.OPA_VERSION }}
+          sha256: ${{ env.OPA_SHA256 }}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check scripts tests
+      - run: pytest -q
+
+  regression:
+    name: Fixtures (insecure must fail, secure must pass)
+    needs: [rego, python]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: hashicorp/setup-terraform@a1502cd9e758c50496cc9ac5308c4843bcd56d36 # v3.0.0
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: ./.github/actions/setup-opa
+        with:
+          version: ${{ env.OPA_VERSION }}
+          sha256: ${{ env.OPA_SHA256 }}
+      - name: terraform fmt
+        run: terraform fmt -check -recursive fixtures/terraform
+      - name: Plan fixtures and check findings
+        run: bash scripts/regression.sh
+      - name: Add reports to the job summary
+        if: always()
+        run: cat output/insecure/report.md output/secure/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: policy-evidence
+          path: |
+            output/*/report.json
+            output/*/report.md
+            output/*/manifest.json
+            output/*.plan.json
