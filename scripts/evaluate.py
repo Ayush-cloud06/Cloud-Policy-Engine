@@ -20,7 +20,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-POLICY_DIRS = ("policy", "metadata", "exceptions")
 EXIT = {"pass": 0, "fail": 1, "warn": 2}
 INVENTORY_KEYS = {"buckets", "instances", "iam_users"}
 
@@ -47,10 +46,20 @@ def load_input(path: Path) -> str:
     raise EvaluationError(f"{path} is neither a Terraform plan nor a runtime inventory")
 
 
-def run_opa(opa: str, input_path: Path, root: Path) -> dict:
+def data_dirs(root: Path, exceptions: Path | None) -> list[Path]:
+    """Policy and metadata from this repo; exceptions from the caller's repo if given."""
+    dirs = [root / "policy", root / "metadata"]
+    dirs.append(exceptions if exceptions is not None else root / "exceptions")
+    for d in dirs:
+        if not d.is_dir():
+            raise EvaluationError(f"data directory not found: {d}")
+    return dirs
+
+
+def run_opa(opa: str, input_path: Path, dirs: list[Path]) -> dict:
     cmd = [opa, "eval", "--format", "json", "--input", str(input_path)]
-    for d in POLICY_DIRS:
-        cmd += ["--data", str(root / d)]
+    for d in dirs:
+        cmd += ["--data", str(d)]
     cmd.append("data.main.report")
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -100,19 +109,27 @@ def markdown(report: dict, kind: str, input_name: str) -> str:
     return "\n".join(lines)
 
 
-def evaluate(input_path: Path, out: Path, opa: str = "opa", root: Path = ROOT) -> int:
+def label(path: Path, root: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(root))
+    except ValueError:
+        return f"external:{path}"
+
+
+def evaluate(input_path: Path, out: Path, opa: str = "opa", root: Path = ROOT, exceptions: Path | None = None) -> int:
     kind = load_input(input_path)
-    report = run_opa(opa, input_path, root)
+    dirs = data_dirs(root, exceptions)
+    report = run_opa(opa, input_path, dirs)
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     (out / "report.md").write_text(markdown(report, kind, input_path.name) + "\n")
-    hashed = sorted(p for d in POLICY_DIRS for p in (root / d).rglob("*") if p.is_file())
+    hashed = sorted(p for d in dirs for p in d.rglob("*") if p.is_file())
     manifest = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "input": {"path": input_path.name, "type": kind, "sha256": sha256(input_path)},
         "opa_version": opa_version(opa),
         "decision": report["decision"],
-        "files": {str(p.relative_to(root)): sha256(p) for p in hashed},
+        "files": {label(p, root): sha256(p) for p in hashed},
         "outputs": {name: sha256(out / name) for name in ("report.json", "report.md")},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
@@ -124,9 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("input", type=Path, help="terraform show -json output, or an inventory JSON")
     parser.add_argument("--out", type=Path, default=Path("output"), help="directory for the report")
     parser.add_argument("--opa", default="opa", help="path to the opa binary")
+    parser.add_argument("--exceptions", type=Path, help="exceptions directory to use instead of this repo's")
     args = parser.parse_args(argv)
     try:
-        code = evaluate(args.input, args.out, args.opa)
+        code = evaluate(args.input, args.out, args.opa, exceptions=args.exceptions)
     except EvaluationError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 3

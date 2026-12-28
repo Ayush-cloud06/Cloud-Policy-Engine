@@ -114,6 +114,8 @@ python3 scripts/evaluate.py plan.json --out output/
 conftest test --policy policy --data metadata --data exceptions plan.json
 ```
 
+Another repository can keep its own reviewed exceptions and pass them with `--exceptions path/to/dir`; the sample file here is then ignored, and the manifest records the external file's hash. [aws-automated-remediation-guardrails](https://github.com/Ayush-cloud06/aws-automated-remediation-guardrails) consumes this library that way, pinned to a commit.
+
 `evaluate.py` exits `0` pass, `1` fail, `2` warn, `3` tool or input error, so a pipeline can stop on anything but `0`, or send `2` to a manual approval step.
 
 ## 6. Known limitations

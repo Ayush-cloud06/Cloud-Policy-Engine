@@ -72,3 +72,27 @@ def test_runtime_inventory_fixture(tmp_path):
         "RT_IAM_CONSOLE_WITHOUT_MFA", "RT_IAM_ACCESS_KEY_OLD",
     }
     assert "| HIGH |" in (out / "report.md").read_text()
+
+
+@needs_opa
+def test_caller_exceptions_replace_the_sample_file(tmp_path):
+    exc_dir = tmp_path / "exc"
+    exc_dir.mkdir()
+    (exc_dir / "exceptions.yaml").write_text(
+        "exceptions:\n"
+        "  - rule_id: EC2_SG_HTTP_PUBLIC\n"
+        "    resource: aws_security_group.web\n"
+        "    reason: redirect to HTTPS only\n"
+        "    owner: test\n"
+        '    expires: "2099-01-01"\n'
+    )
+    out = tmp_path / "out"
+    rc = evaluate.main([str(write(tmp_path, sg(80))), "--out", str(out), "--opa", OPA, "--exceptions", str(exc_dir)])
+    assert rc == 0
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert any(k.startswith("external:") for k in manifest["files"])
+
+
+def test_missing_exceptions_dir_is_an_error(tmp_path):
+    args = [str(write(tmp_path, sg(22))), "--out", str(tmp_path / "o"), "--opa", OPA or "opa", "--exceptions", "/nope"]
+    assert evaluate.main(args) == 3
