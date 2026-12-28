@@ -1,6 +1,6 @@
 # Pinned toolchain. CI reads these values; tests/test_toolchain.py keeps the
 # workflow and composite action in sync with this file.
-OPA_VERSION=1.4.2
-OPA_SHA256=2c0ccdbbe0b8e2a5d12d9c42d92f1f34f494ffb32d1f3c4ddc36101be637d66f
-TERRAFORM_VERSION=1.9.8
+OPA_VERSION=1.23.3
+OPA_SHA256=eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c
+TERRAFORM_VERSION=1.17.3
 PYTHON_VERSION=3.12
