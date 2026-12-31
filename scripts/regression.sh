@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plans both fixtures with mock credentials and checks the policies against them:
-#   insecure -> decision "fail" and every line of expected-findings.txt reported
+#   insecure -> decision "fail" and exactly the findings in expected-findings.txt
 #   secure   -> decision "pass" with no active findings
 # A gate that has never been shown to fail proves nothing, so this runs in CI.
 set -euo pipefail
@@ -32,14 +32,11 @@ plan insecure
 evaluate insecure
 decision=$(jq -r .decision "$OUT/insecure/report.json")
 [[ "$decision" == "fail" ]] || { echo "FAIL: insecure fixture decision is $decision, expected fail"; status=1; }
-while read -r rule resource; do
-  [[ -z "$rule" || "$rule" == \#* ]] && continue
-  if ! jq -e --arg r "$rule" --arg a "$resource" \
-      'any(.findings[]; .id == $r and .resource == $a)' "$OUT/insecure/report.json" >/dev/null; then
-    echo "FAIL: expected $rule on $resource, not reported"
-    status=1
-  fi
-done <"$ROOT/fixtures/terraform/insecure/expected-findings.txt"
+# Compare the complete multiset. This catches both a missed finding on
+# aws_vpc.main[1] and a false alarm on its logged sibling aws_vpc.main[0].
+grep -v '^#' "$ROOT/fixtures/terraform/insecure/expected-findings.txt" | LC_ALL=C sort >"$OUT/insecure/expected.txt"
+jq -r '.findings[] | "\(.id) \(.resource)"' "$OUT/insecure/report.json" | LC_ALL=C sort >"$OUT/insecure/actual.txt"
+diff -u "$OUT/insecure/expected.txt" "$OUT/insecure/actual.txt" || status=1
 
 plan secure
 evaluate secure
@@ -51,5 +48,5 @@ if [[ "$decision" != "pass" || "$active" != "0" ]]; then
   status=1
 fi
 
-[[ $status -eq 0 ]] && echo "OK: insecure fixture fails with all $(grep -cv '^#' "$ROOT/fixtures/terraform/insecure/expected-findings.txt") expected findings; secure fixture passes"
+[[ $status -eq 0 ]] && echo "OK: insecure fixture fails with exactly $(grep -cv '^#' "$ROOT/fixtures/terraform/insecure/expected-findings.txt") expected findings; secure fixture passes"
 exit $status

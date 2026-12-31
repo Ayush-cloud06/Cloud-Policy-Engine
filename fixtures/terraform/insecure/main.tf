@@ -2,13 +2,22 @@
 # expected-findings.txt lists what the policies must report.
 
 resource "aws_vpc" "main" {
-  cidr_block = "10.10.0.0/16"
+  count      = 2
+  cidr_block = "10.${10 + count.index}.0.0/16"
+}
+
+# One log covers only the first VPC. The second must still be reported.
+resource "aws_flow_log" "first" {
+  vpc_id               = aws_vpc.main[0].id
+  traffic_type         = "ALL"
+  log_destination_type = "s3"
+  log_destination      = "arn:aws:s3:::cpe-fixture-flow-logs"
 }
 
 resource "aws_default_vpc" "default" {}
 
 resource "aws_default_security_group" "default" {
-  vpc_id = aws_vpc.main.id
+  vpc_id = aws_vpc.main[0].id
 
   ingress {
     protocol  = "-1"
@@ -19,13 +28,13 @@ resource "aws_default_security_group" "default" {
 }
 
 resource "aws_subnet" "public" {
-  vpc_id                  = aws_vpc.main.id
+  vpc_id                  = aws_vpc.main[0].id
   cidr_block              = "10.10.1.0/24"
   map_public_ip_on_launch = true
 }
 
 resource "aws_network_acl" "open" {
-  vpc_id = aws_vpc.main.id
+  vpc_id = aws_vpc.main[0].id
 
   ingress {
     rule_no    = 100
@@ -39,7 +48,7 @@ resource "aws_network_acl" "open" {
 
 resource "aws_security_group" "admin" {
   name   = "admin-open"
-  vpc_id = aws_vpc.main.id
+  vpc_id = aws_vpc.main[0].id
 
   ingress {
     description = "SSH from anywhere"
