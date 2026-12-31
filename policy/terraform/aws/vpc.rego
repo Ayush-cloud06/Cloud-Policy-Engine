@@ -14,7 +14,7 @@ has_flow_log(vpc) if {
 deny contains tf.finding(
 	"VPC_FLOW_LOGS_MISSING",
 	vpc.address,
-	sprintf("%s has no VPC flow log", [vpc.address]),
+	sprintf("Plan does not establish a flow log for %s", [vpc.address]),
 ) if {
 	some vpc in tf.resources_of_type("aws_vpc")
 	not has_flow_log(vpc)

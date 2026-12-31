@@ -1,5 +1,4 @@
-# Every line must appear in the insecure fixture report (rule ID, then resource).
-# scripts/regression.sh fails the build if one is missing or the decision is not fail.
+# Exact active findings (rule ID, then resource). Missing or extra rows fail CI.
 EC2_IMDSV2_NOT_REQUIRED aws_instance.app
 EC2_PROD_SPOT aws_instance.app
 EC2_PROD_UNDERSIZED aws_instance.app
@@ -21,6 +20,6 @@ S3_SSE_NOT_DECLARED aws_s3_bucket.data
 S3_VERSIONING_DISABLED aws_s3_bucket.data
 VPC_DEFAULT_SG_ALLOWS_TRAFFIC aws_default_security_group.default
 VPC_DEFAULT_VPC_MANAGED aws_default_vpc.default
-VPC_FLOW_LOGS_MISSING aws_vpc.main
+VPC_FLOW_LOGS_MISSING aws_vpc.main[1]
 VPC_NACL_ADMIN_PORT_PUBLIC aws_network_acl.open
 VPC_SUBNET_AUTO_PUBLIC_IP aws_subnet.public

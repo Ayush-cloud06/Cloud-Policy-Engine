@@ -10,11 +10,11 @@ A tested OPA/Rego policy library for AWS. It judges **Terraform plans** before a
 |---|---|
 | Plan-time rules | 23 rules across EC2 and security groups, S3, IAM and VPC |
 | Runtime rules | 5 rules for an inventory snapshot (S3, EC2, IAM users) |
-| Rego unit tests | 76, with at least 95% coverage enforced in CI (99% locally) |
+| Rego unit tests | 81, with at least 95% coverage enforced in CI |
 | Python tests | evaluator, metadata consistency, toolchain pins |
 | Regression fixtures | an insecure plan that **must fail** with 24 named findings, and a secure plan that **must pass** with none |
 
-The insecure fixture is the point: a policy set that has never been shown to catch anything proves nothing. CI plans both fixtures with mock credentials on every pull request and fails if a single expected finding goes missing.
+The insecure fixture is the point: a policy set that has never been shown to catch anything proves nothing. CI plans both fixtures with mock credentials on every pull request and compares the complete list of active rule IDs and resource addresses. Missing, duplicate and unexpected findings all fail CI.
 
 ## 2. How it works
 
@@ -37,6 +37,17 @@ flowchart LR
 - **The control decides the severity.** `main.rego` looks the rule ID up in [`metadata/controls.yaml`](metadata/controls.yaml). A rule ID with no entry, or an invalid severity, counts as MEDIUM, so a person still sees it.
 - **Exceptions are reviewed, owned and temporary.** An entry in [`exceptions/exceptions.yaml`](exceptions/exceptions.yaml) needs a rule ID, a resource, a reason, an owner and an expiry date. An incomplete entry is itself a deny. An expired entry stops matching, so the finding counts again. Excepted findings still appear in the report.
 - **Resources are linked through plan references.** For a new bucket, `bucket = aws_s3_bucket.data.id` is unknown until apply. The library reads the plan's `configuration` block to see which bucket a public access block, encryption, versioning or logging resource belongs to, in the root module and in child modules.
+
+### Trace a finding from plan to report
+
+The [insecure fixture](fixtures/terraform/insecure/main.tf) creates two VPCs in a plan. Only `aws_vpc.main[0]` has a flow log. Terraform lists both the exact reference and the shared block `aws_vpc.main` as dependencies. The [linker](policy/lib/terraform.rego) gives known values priority. When the ID is unknown, it requires an unambiguous reference in the same module instance.
+
+| Plan address | Expected result for `VPC_FLOW_LOGS_MISSING` |
+|---|---|
+| `aws_vpc.main[0]` | No finding. The log names this instance. |
+| `aws_vpc.main[1]` | MEDIUM · ISO 27001 A.8.15 and A.8.16. Add a flow log for this instance. |
+
+Run `bash scripts/regression.sh` and inspect `output/insecure/report.md`, or download `policy-evidence` from the [CI run](https://github.com/Ayush-cloud06/Cloud-Policy-Engine/actions/workflows/ci.yml). The [expected rows](fixtures/terraform/insecure/expected-findings.txt) capture this distinction. The [unit tests](tests/terraform/links_test.rego) also cover a bucket selected by a string key, indexed modules and ambiguous targets. These checks evaluate plans with mock credentials. They do not verify log delivery.
 
 ## 3. Rules
 
@@ -121,7 +132,7 @@ Another repository can keep its own reviewed exceptions and pass them with `--ex
 ## 6. Known limitations
 
 - A policy document that references a resource created in the same apply (for example a bucket ARN from `aws_s3_bucket.x.arn`) is unknown at plan time and absent from `planned_values`. The IAM rules cannot judge it; a scanner that reads source (Checkov, tfsec) or the runtime rules should cover the same control.
-- Reference linking matches on the resource block, so with `count` or `for_each` one configured child counts for every instance of the parent.
+- Configuration references describe dependencies. Dynamic keys such as `each.key` and conditionals with multiple targets may leave the instance unresolved. The corresponding finding stays active when no other evidence establishes coverage. Check the resolved plan or runtime configuration before accepting an exception.
 - `S3_SSE_NOT_DECLARED` asks for an explicit configuration. It does not claim the bucket is unencrypted, because AWS encrypts new objects with SSE-S3 by default.
 - The runtime rules trust their input. They do not collect it.
 - Exception matching is by rule ID and exact resource address; one entry never covers a whole module.

@@ -27,7 +27,6 @@ config_resources contains res if {
 	prefix := module_prefix(array.slice(path, 0, count(path) - 2))
 	res := {
 		"address": concat("", [prefix, value.address]),
-		"prefix": prefix,
 		"expressions": object.get(value, "expressions", {}),
 	}
 }
@@ -37,24 +36,39 @@ module_prefix(path) := concat("", [sprintf("module.%s.", [path[i + 1]]) |
 	step == "module_calls"
 ])
 
-# Plan address without instance keys: module.a["x"].aws_s3_bucket.b[0] -> module.a.aws_s3_bucket.b
-strip_index(address) := regex.replace(address, `\[[^\]]*\]`, "")
+# Terraform instance keys are integers or quoted strings. A string key can
+# itself contain dots, closing brackets and escaped quotes.
+index_pattern := `\[(?:[0-9]+|"(?:[^"\\]|\\.)*")\]`
 
-# child.values[attr] points at parent: either the literal values match
-# (both known at plan time) or the configuration references the parent.
+strip_index(address) := regex.replace(address, index_pattern, "")
+
+# Remove only the resource suffix, keeping the module's own instance keys.
+instance_prefix(address) := regex.replace(address, concat("", [`[^.\[]+\.[^.\[]+`, "(?:", index_pattern, ")?$"]), "")
+
+# Resolved child values take precedence over configuration dependencies.
 links(child, attr, parent, parent_attr) if {
 	value := object.get(child.values, attr, null)
 	value != null
 	value == object.get(parent.values, parent_attr, null)
 }
 
-links(child, attr, parent, _) if {
+# Terraform records both aws_vpc.main[0].id and its less specific prefixes.
+# A block alone cannot identify an indexed instance. Reject ambiguous sets
+# (dynamic indexes, multiple possible targets) instead of crediting siblings.
+links(child, attr, parent, parent_attr) if {
+	object.get(child.values, attr, null) == null
 	some cfg in config_resources
 	cfg.address == strip_index(child.address)
-	expr := object.get(cfg.expressions, attr, {})
-	some ref in object.get(expr, "references", [])
-	target := concat("", [cfg.prefix, ref, "."])
-	startswith(target, concat("", [strip_index(parent.address), "."]))
+	refs := cfg.expressions[attr].references
+	prefix := instance_prefix(child.address)
+	instance_prefix(parent.address) == prefix
+	target := trim_prefix(parent.address, prefix)
+	field := concat(".", [target, parent_attr])
+	some ref in refs
+	ref in {target, field}
+	every dep in refs {
+		dep in {strip_index(target), target, field}
+	}
 }
 
 # --- small value helpers ---------------------------------------------------

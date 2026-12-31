@@ -64,7 +64,7 @@ bucket_block(bucket) if {
 deny contains tf.finding(
 	"S3_PUBLIC_ACCESS_BLOCK_MISSING",
 	b.address,
-	sprintf("%s has no public access block with all four settings enabled (bucket or account level)", [b.address]),
+	sprintf("Plan does not establish all four public access block settings for %s at bucket or account level", [b.address]),
 ) if {
 	some b in buckets
 	not bucket_block(b)
@@ -85,7 +85,7 @@ declares_sse(b) if count(tf.as_array(object.get(b.values, "server_side_encryptio
 deny contains tf.finding(
 	"S3_SSE_NOT_DECLARED",
 	b.address,
-	sprintf("%s has no server-side encryption configuration in code", [b.address]),
+	sprintf("Plan does not establish an explicit server-side encryption configuration for %s", [b.address]),
 ) if {
 	some b in buckets
 	not declares_sse(b)
@@ -108,7 +108,7 @@ versioned(b) if {
 deny contains tf.finding(
 	"S3_VERSIONING_DISABLED",
 	b.address,
-	sprintf("%s does not enable versioning", [b.address]),
+	sprintf("Plan does not establish enabled versioning for %s", [b.address]),
 ) if {
 	some b in buckets
 	not versioned(b)
@@ -126,7 +126,7 @@ logged(b) if count(tf.as_array(object.get(b.values, "logging", []))) > 0
 deny contains tf.finding(
 	"S3_ACCESS_LOGGING_MISSING",
 	b.address,
-	sprintf("%s has no server access logging", [b.address]),
+	sprintf("Plan does not establish server access logging for %s", [b.address]),
 ) if {
 	some b in buckets
 	not logged(b)
